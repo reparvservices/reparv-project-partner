@@ -2,7 +2,7 @@ import { useAuth } from "../store/auth";
 import { useNavigate, NavLink, useLocation } from "react-router-dom";
 import SubscriptionOutlet from "../components/subscription/SubscriptionOutlet";
 import { getLockState } from "../lib/subscriptionLock";
-import { FiLock, FiSettings, FiPlus, FiLogOut } from "react-icons/fi";
+import { FiLock, FiSettings, FiPlus, FiLogOut, FiCalendar } from "react-icons/fi";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import reparvMainLogo from "../assets/layout/reparvMainLogo.svg";
@@ -27,6 +27,9 @@ function buildSections(user) {
       // A project partner manages properties; a sales partner works the enquiries assigned to them
       { label: "Properties", to: "/app/properties", icon: <PiBuildingsFill size={18} />, hide: !isProjectPartner },
       { label: "Enquiries", to: "/app/enquiries", icon: <BiMessageRoundedDots size={18} />, hide: isProjectPartner },
+    ],
+    [
+      { label: "Calendar", to: "/app/calendar", icon: <FiCalendar size={18} /> },
     ],
     [
       {
@@ -188,9 +191,9 @@ export default function Layout() {
               Feed
             </NavLink>
 
-            <NavLink to="/app/profile" className={mobileTabClass}>
-              <FaUserCircle size={20} />
-              Profile
+            <NavLink to="/app/calendar" className={mobileTabClass}>
+              <FiCalendar size={20} />
+              Calendar
             </NavLink>
           </div>
         </nav>

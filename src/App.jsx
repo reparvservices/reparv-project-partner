@@ -208,7 +208,10 @@ const App = () => (
 
           {/* Calendar */}
           <Route path="calendar" element={<Calendar />} />
-          <Route path="calendar/event/add" element={<AddEvent />} />
+          <Route element={<RequireRole allowedRoles={["Project Partner"]} />}>
+            <Route path="calendar/event/add" element={<AddEvent />} />
+            <Route path="calendar/event/edit/:id" element={<AddEvent />} />
+          </Route>
 
           {/* Enquiries */}
           <Route path="enquiries" element={<Enquiries />} />

@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { Clock, Bell, ChevronDown } from "lucide-react";
-
-const REMINDERS = [
-  "5 minutes before",
-  "10 minutes before",
-  "15 minutes before",
-  "30 minutes before",
-  "1 hour before",
-  "1 day before",
-];
+import { REMINDERS } from "../eventUtils";
 
 function Toggle({ checked, onChange }) {
   return (

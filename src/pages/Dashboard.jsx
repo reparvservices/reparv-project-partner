@@ -8,6 +8,7 @@ import BusinessOverview from "../components/dashboard/BusinessOverview";
 import RecentEnquiries from "../components/dashboard/RecentEnquiries";
 import BookedProperty from "../components/dashboard/BookedProperty";
 import PropertyTable from "../components/dashboard/PropertyTable";
+import CalendarCard from "../components/dashboard/CalendarCard";
 import { getImageURI } from "../utils/helper";
 
 export default function Dashboard() {
@@ -189,6 +190,9 @@ export default function Dashboard() {
           />
         </div>
       </div>
+
+      {/* Upcoming events, with Add Event and calendar shortcuts */}
+      <CalendarCard />
 
       {/* 4 financial stat cards */}
       <StatCards counts={counts} loading={loading} />

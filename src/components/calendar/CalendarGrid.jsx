@@ -5,12 +5,13 @@ import { toZonedTime, formatInTimeZone } from "date-fns-tz";
 // ── Constants ─────────────────────────────────────────────────────────────────
 const CALENDAR_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const CAL_FILTERS = ["All", "Meetings", "Site Visits", "Notes"];
+export const CAL_FILTERS = ["All", "Meetings", "Site Visits", "Events", "Notes"];
 
 export const FILTER_TYPE_MAP = {
   All:           "all",
   Meetings:      "meeting",
   "Site Visits": "site_visit",
+  Events:        "event",
   Notes:         "note",
 };
 
@@ -115,10 +116,10 @@ export default function CalendarGrid({
         if (!map[day]) map[day] = [];
         map[day].push({
           id:    m.followupid,
-          label: (m.customer || "Meeting").split(" ")[0],
-          color: m.type === "site_visit" ? "#059669" : "#5E23DC",
-          bg:    m.type === "site_visit" ? "#d1fae5" : "#ede9fe",
-          type:  m.type === "site_visit" ? "site_visit" : "meeting",
+          label: m.type === "event" ? m.customer : (m.customer || "Meeting").split(" ")[0],
+          color: m.type === "event" ? "#DC2626" : m.type === "site_visit" ? "#059669" : "#5E23DC",
+          bg:    m.type === "event" ? "#fdecec" : m.type === "site_visit" ? "#d1fae5" : "#ede9fe",
+          type:  ["site_visit", "event"].includes(m.type) ? m.type : "meeting",
         });
       } catch {}
     });
@@ -217,6 +218,7 @@ export default function CalendarGrid({
               filterType === "all"       ? allEvts :
               filterType === "meeting"   ? meetEvts.filter(e => e.type === "meeting") :
               filterType === "site_visit"? meetEvts.filter(e => e.type === "site_visit") :
+              filterType === "event"     ? meetEvts.filter(e => e.type === "event") :
               filterType === "note"      ? noteEvts :
               allEvts;
 

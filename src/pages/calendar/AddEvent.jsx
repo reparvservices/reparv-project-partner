@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../store/auth";
 import { format } from "date-fns";
 
@@ -10,8 +10,13 @@ import LocationNotes from "../../components/calendar/addEvent/LocationNotes";
 import AssignmentPanel from "../../components/calendar/addEvent/AssignmentPanel";
 import AddEventFooter from "../../components/calendar/addEvent/AddEventFooter";
 import { confirmDialog } from "../../components/ui/Dialogs.jsx";
+import {
+  toDateInput,
+  toInputTime,
+  toSavedTime,
+} from "../../components/calendar/eventUtils";
 
-const DEFAULT_FORM = {
+const defaultForm = () => ({
   title: "",
   eventType: "Site Visit",
   priority: "Medium",
@@ -22,44 +27,22 @@ const DEFAULT_FORM = {
   reminder: "30 minutes before",
   location: "",
   note: "",
-  assignedTo: "",
   assignedRole: "",
-  assignedId: null, // salespersons.id or territorypartner.id
+  assignedId: null, // salespersons.salespersonsid
   scheduleId: null,
-  scheduleType: null,
-};
+  scheduleType: "event",
+});
 
 /**
- * AddEvent — root page
- *
- * Endpoints (from EventController + routes):
- *   CREATE : POST   /salesapp/schedule-notes/add
- *   UPDATE : PUT    /salesapp/schedule-notes/update/:id
- *   DELETE : DELETE /salesapp/schedule-notes/delete?id=:id
- *   LIST   : GET    /salesapp/schedule-notes/all?projectPartnerId=:id
- *
- * Controller body fields:
- *   projectPartnerId, scheduleId, scheduleType, note, title,
- *   eventType, priority, eventDate, startTime, endTime, isAllDay,
- *   reminder, location, assignedTo, assignedRole, userId
- *
- * Props:
- *   eventId  : number | null  — if set, loads existing event and switches to edit mode
- *   onBack   : fn()
- *   onSave   : fn(savedData)
- *   onCancel : fn()
+ * AddEvent: create (/calendar/event/add) and edit (/calendar/event/edit/:id)
+ * for Project Partners, using /project-partner/event/{all,add,update,delete}.
+ * Times and assignment are saved the same way as in the phone app.
  */
-export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
-  const { URI, user, role } = useAuth();
+export default function AddEvent() {
+  const { URI, user } = useAuth();
+  const { id: eventId } = useParams();
   const navigate = useNavigate();
-  const isProjectPartner = role === "Project Partner";
-  const getBasePath = () => {
-    if (role === "Project Partner") return "/project-partner";
-    if (role === "Territory Partner") return "/territory-partner";
-    return "/sales"; // Sales Partner
-  };
-
-  const [form, setForm] = useState(DEFAULT_FORM);
+  const [form, setForm] = useState(defaultForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -72,32 +55,34 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
 
     const load = async () => {
       try {
-        const res = await fetch(`${URI}/project-partner/event/all`, {
-          credentials: "include",
-        });
+        const res = await fetch(
+          `${URI}/project-partner/event/all?projectPartnerId=${user.id}`,
+          { credentials: "include" },
+        );
         const data = await res.json();
         const events = Array.isArray(data) ? data : data.data || [];
         const evt = events.find(
           (e) => e.id === eventId || e.id === Number(eventId),
         );
-        if (!evt) return;
+        if (!evt) {
+          setError("This event could not be found.");
+          return;
+        }
 
         setForm({
           title: evt.title || "",
           eventType: evt.event_type || "Site Visit",
           priority: evt.priority || "Medium",
-          eventDate: evt.event_date
-            ? evt.event_date.split("T")[0]
-            : format(new Date(), "yyyy-MM-dd"),
-          startTime: evt.start_time || "10:00",
-          endTime: evt.end_time || "11:30",
+          eventDate: toDateInput(evt.event_date) || defaultForm().eventDate,
+          startTime: toInputTime(evt.start_time) || "10:00",
+          endTime: toInputTime(evt.end_time) || "11:30",
           isAllDay: Boolean(evt.is_all_day),
           reminder: evt.reminder || "30 minutes before",
           location: evt.location || "",
           note: evt.note || "",
-          assignedTo: evt.assigned_to || "",
           assignedRole: evt.assigned_role || "",
-          assignedId: evt.assigned_to_id || evt.assigned_id || null,
+          // assigned_to holds the sales partner's id
+          assignedId: Number(evt.assigned_to) || null,
           scheduleId: evt.schedule_id || null,
           scheduleType: evt.schedule_type || null,
         });
@@ -118,7 +103,12 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
   const validate = () => {
     if (!form.title.trim()) return "Event title is required.";
     if (!form.eventDate) return "Date is required.";
-    if (!form.startTime) return "Start time is required.";
+    if (!form.isAllDay) {
+      if (!form.startTime || !form.endTime)
+        return "Start and end time are required.";
+      if (form.endTime <= form.startTime)
+        return "End time must be after the start time.";
+    }
     return "";
   };
 
@@ -133,14 +123,13 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
     eventType: form.eventType,
     priority: form.priority,
     eventDate: form.eventDate,
-    startTime: form.isAllDay ? null : form.startTime,
-    endTime: form.isAllDay ? null : form.endTime,
+    startTime: form.isAllDay ? null : toSavedTime(form.startTime),
+    endTime: form.isAllDay ? null : toSavedTime(form.endTime),
     isAllDay: form.isAllDay ? 1 : 0,
     reminder: form.reminder || null,
     location: form.location || null,
-    assignedTo: form.assignedTo || null,
-    assignedRole: form.assignedRole || null,
-    assignedId: form.assignedId || null,
+    assignedTo: form.assignedId || null,
+    assignedRole: form.assignedId ? form.assignedRole : null,
     attachment: null,
   });
 
@@ -155,7 +144,7 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(`${URI}${getBasePath()}/event/add`, {
+      const res = await fetch(`${URI}/project-partner/event/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -166,14 +155,10 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
         throw new Error(data.message || "Failed to save event.");
 
       setSuccess("Event saved successfully!");
-      onSave?.(data);
-      setTimeout(() => {
-        setForm(DEFAULT_FORM);
-        setSuccess("");
-      }, 1500);
+      // Leave saving on until we go back, so a second tap cannot add a duplicate
+      setTimeout(handleBack, 900);
     } catch (err) {
       setError(err.message || "Something went wrong.");
-    } finally {
       setSaving(false);
     }
   };
@@ -194,7 +179,7 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
       // eventDate, startTime, endTime, isAllDay, reminder, location,
       // assignedTo, attachment
       const res = await fetch(
-        `${URI}${getBasePath()}/event/update/${eventId}`,
+        `${URI}/project-partner/event/update/${eventId}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -207,11 +192,9 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
         throw new Error(data.message || "Failed to update event.");
 
       setSuccess("Event updated successfully!");
-      onSave?.(data);
-      setTimeout(() => setSuccess(""), 2000);
+      setTimeout(handleBack, 900);
     } catch (err) {
       setError(err.message || "Something went wrong.");
-    } finally {
       setSaving(false);
     }
   };
@@ -225,14 +208,13 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
     setError("");
     try {
       const res = await fetch(
-        `${URI}${getBasePath()}/calendar/event/delete${eventId}`,
+        `${URI}/project-partner/event/delete?id=${eventId}`,
         { method: "DELETE", credentials: "include" },
       );
       const data = await res.json();
       if (!res.ok || !data.success)
         throw new Error(data.message || "Failed to delete event.");
 
-      onSave?.({ deleted: true, id: eventId });
       handleBack();
     } catch (err) {
       setError(err.message || "Delete failed.");
@@ -242,8 +224,7 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
   };
 
   const handleSave = isEditMode ? handleUpdate : handleCreate;
-  const handleBack = () => onBack?.() ?? navigate(-1);
-  const handleCancel = () => onCancel?.() ?? navigate(-1);
+  const handleBack = () => navigate("/app/calendar");
 
   return (
     <div className="min-h-screen flex flex-col font-sans">
@@ -255,7 +236,7 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
       />
 
       <div className="flex-1 overflow-auto">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-4 md:py-6">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 pt-4 pb-44 md:py-6">
           {/* Success banner */}
           {success && (
             <div className="mb-4 flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm font-medium">
@@ -308,7 +289,7 @@ export default function AddEvent({ eventId = null, onBack, onSave, onCancel }) {
       </div>
 
       <AddEventFooter
-        onCancel={handleCancel}
+        onCancel={handleBack}
         onSave={handleSave}
         saving={saving}
         isEditMode={isEditMode}

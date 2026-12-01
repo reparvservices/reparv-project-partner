@@ -6,9 +6,14 @@ function SubIcon({ type }) {
   return <BuildingIcon />;
 }
 
-function EventCard({ time, title, sub, subIcon, accent, assignedTo, assignedAvatar }) {
+function EventCard({ time, title, sub, subIcon, accent, assignedTo, assignedAvatar, onClick }) {
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      className={`bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden ${onClick ? "cursor-pointer" : ""}`}
+    >
       <div className="flex">
         <div className={`w-1.5 flex-shrink-0 ${accent}`} />
         <div className="flex-1 px-4 py-4">
@@ -69,11 +74,13 @@ export default function MobileEventCards({
   activeFilter = "All",
   onQuickAdd,
   onDeleteNote,
+  onOpenEvent,
 }) {
   const filteredEvents = events.filter(e => {
     if (activeFilter === "All")         return true;
     if (activeFilter === "Meetings")    return e.type === "meeting";
     if (activeFilter === "Site Visits") return e.type === "site_visit";
+    if (activeFilter === "Events")      return e.type === "event";
     return false;
   });
 
@@ -84,7 +91,11 @@ export default function MobileEventCards({
     <div className="px-4 py-4 flex flex-col gap-3 pb-32">
 
       {filteredEvents.map(e => (
-        <EventCard key={e.id} {...e} />
+        <EventCard
+          key={e.id}
+          {...e}
+          onClick={e.eventId ? () => onOpenEvent?.(e.eventId) : undefined}
+        />
       ))}
 
       {showNotes && dailyNotes.map((n, i) => (

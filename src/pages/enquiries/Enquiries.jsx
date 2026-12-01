@@ -174,7 +174,11 @@ export default function Enquiries() {
       }
       const list = await res.json();
       list.data.length === 0
-        ? (setError("Properties not found based on your requirement."),
+        ? (setError(
+            paths.isSales
+              ? "Properties not found based on your requirement."
+              : "You haven't added any properties yet.",
+          ),
           setProperties([]))
         : setProperties(list.data);
     } catch (e) {
@@ -598,8 +602,14 @@ export default function Enquiries() {
   useEffect(() => {
     if (newEnquiry.state || salesPersonAssign.state) fetchCities();
   }, [newEnquiry.state, salesPersonAssign.state]);
+  // Project partner: list all their properties as soon as the form opens
+  useEffect(() => {
+    if (!paths.isSales && showEnquiryForm) fetchProperties();
+  }, [paths.isSales, showEnquiryForm]);
+  // Sales partner: search by the enquiry's requirement
   useEffect(() => {
     if (
+      paths.isSales &&
       newEnquiry.minbudget &&
       newEnquiry.maxbudget &&
       newEnquiry.category &&

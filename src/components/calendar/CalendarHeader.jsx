@@ -17,6 +17,7 @@ export default function CalendarHeader({
   onSearch,
   activeFilter,
   onFilterChange,
+  canAddEvent = false,
 }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -26,7 +27,7 @@ export default function CalendarHeader({
     onSearch?.(search);
   }, [search, onSearch]);
 
-  const FILTER_OPTIONS = ["All", "Meetings", "Site Visits", "Notes"];
+  const FILTER_OPTIONS = ["All", "Meetings", "Site Visits", "Events", "Notes"];
   const [showFilter, setShowFilter] = useState(false);
   // Simple filter toggle logic (no UI change)
   const handleFilterClick = () => {
@@ -55,12 +56,17 @@ export default function CalendarHeader({
             Calendar
           </span>
 
-          <button
-            onClick={() => navigate("/app/calendar/event/add")}
-            className="w-10 h-10 rounded-full bg-[#5323DC] active:scale-95 flex items-center justify-center text-white shadow-lg shadow-violet-500/40 transition-all cursor-pointer"
-          >
-            <PlusIcon size={18} />
-          </button>
+          {canAddEvent ? (
+            <button
+              onClick={() => navigate("/app/calendar/event/add")}
+              aria-label="Add event"
+              className="w-10 h-10 rounded-full bg-[#5323DC] active:scale-95 flex items-center justify-center text-white shadow-lg shadow-violet-500/40 transition-all cursor-pointer"
+            >
+              <PlusIcon size={18} />
+            </button>
+          ) : (
+            <span className="w-10" />
+          )}
         </div>
 
         {/* Search */}
@@ -157,13 +163,13 @@ export default function CalendarHeader({
           </div>
 
           {/* Add Event */}
-          <button
+          {canAddEvent && <button
             onClick={() => navigate("/app/calendar/event/add")}
             className="flex items-center gap-1.5 px-5 py-2 bg-[#5323DC] hover:bg-[#5323DC] active:scale-95 text-white rounded-md text-sm font-semibold cursor-pointer shadow-md shadow-violet-200 transition-all"
           >
             <PlusIcon size={15} />
             Add Event
-          </button>
+          </button>}
         </div>
       </div>
     </>

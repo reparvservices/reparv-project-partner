@@ -25,48 +25,26 @@ const getInitials = (name = "") =>
 const getColor = (index) => COLOR_POOL[index % COLOR_POOL.length];
 
 /**
- * AssignmentPanel
+ * AssignmentPanel: pick one of your sales partners, as in the phone app.
  *
- * Role-based tab logic:
- *   Project Partner login → tab "Sales Partners"    → GET /project-partner/salespartner
- *   Sales Partner login   → tab "Territory Partners"→ GET /project-partner/territorypartner
- *
- * Both tabs are always shown. The active tab is pre-selected based on login role.
- * Search filters by fullname / name in real-time.
- *
- * Passes to parent onChange:
- *   assignedTo   → partner's name string
- *   assignedRole → partner's role / designation
- *   assignedId   → partner's database id (salespersons.id or territorypartner.id)
+ * Saves assignedId (salespersons.salespersonsid) and assignedRole.
  *
  * Props:
- *   data     : { assignedTo, assignedRole, assignedId }
+ *   data     : { assignedId, assignedRole }
  *   onChange : fn(field, value)
  */
 export default function AssignmentPanel({ data, onChange }) {
-  const { URI, user, role } = useAuth();
-  const isProjectPartner = role === "Project Partner";
-  const getBasePath = () => {
-    if (role === "Project Partner") return "/project-partner";
-    if (role === "Territory Partner") return "/territory-partner";
-    return "/sales"; // Sales Partner
-  };
+  const { URI } = useAuth();
 
-  const [activeTab, setActiveTab] = useState(
-    isProjectPartner ? "sales" : "territory",
-  );
   const [salesList, setSalesList] = useState([]);
-  const [territoryList, setTerritoryList] = useState([]);
   const [loadingSales, setLoadingSales] = useState(false);
-  const [loadingTerritory, setLoadingTerritory] = useState(false);
   const [errorSales, setErrorSales] = useState("");
-  const [errorTerritory, setErrorTerritory] = useState("");
   const [search, setSearch] = useState("");
 
   // ── Normalize raw API rows → uniform shape ────────────────────────────────────
   const normalize = (list, roleLabel) =>
     list.map((p, i) => ({
-      id: p.id || p.salespersonsid,
+      id: p.salespersonsid || p.id,
       name: p.fullname || p.name || p.partnername || "Unknown",
       role: p.role || p.designation || roleLabel,
       contact: p.contact || p.phone || "",
@@ -80,9 +58,10 @@ export default function AssignmentPanel({ data, onChange }) {
     setLoadingSales(true);
     setErrorSales("");
     try {
-      const res = await fetch(`${URI}${getBasePath()}/partner/salespartner`, {
+      const res = await fetch(`${URI}/project-partner/partner/salespartner`, {
         credentials: "include",
       });
+      if (!res.ok) throw new Error("Request failed");
       const raw = await res.json();
       setSalesList(
         normalize(Array.isArray(raw) ? raw : raw.data || [], "Sales Partner"),
@@ -94,61 +73,29 @@ export default function AssignmentPanel({ data, onChange }) {
     }
   }, [URI]);
 
-  // ── Fetch Territory Partners ──────────────────────────────────────────────────
-  const fetchTerritory = useCallback(async () => {
-    setLoadingTerritory(true);
-    setErrorTerritory("");
-    try {
-      const res = await fetch(
-        `${URI}${getBasePath()}/partner/territorypartner`,
-        {
-          credentials: "include",
-        },
-      );
-      const raw = await res.json();
-      setTerritoryList(
-        normalize(
-          Array.isArray(raw) ? raw : raw.data || [],
-          "Territory Partner",
-        ),
-      );
-    } catch {
-      setErrorTerritory("Could not load territory partners.");
-    } finally {
-      setLoadingTerritory(false);
-    }
-  }, [URI]);
-
   useEffect(() => {
     fetchSales();
-    fetchTerritory();
-  }, [fetchSales, fetchTerritory]);
-
-  // ── Active list based on tab ──────────────────────────────────────────────────
-  const activeList = activeTab === "sales" ? salesList : territoryList;
-  const isLoading = activeTab === "sales" ? loadingSales : loadingTerritory;
-  const fetchError = activeTab === "sales" ? errorSales : errorTerritory;
-  const retryFetch = activeTab === "sales" ? fetchSales : fetchTerritory;
+  }, [fetchSales]);
 
   // ── Search filter ─────────────────────────────────────────────────────────────
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return activeList;
-    return activeList.filter(
+    if (!q) return salesList;
+    return salesList.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.role || "").toLowerCase().includes(q),
     );
-  }, [activeList, search]);
+  }, [salesList, search]);
 
   // ── Select a partner ──────────────────────────────────────────────────────────
   const select = (p) => {
-    onChange("assignedTo", p.name);
-    onChange("assignedRole", p.role);
-    onChange("assignedId", p.id); // ← salespersons.id or territorypartner.id
+    onChange("assignedRole", "Sales Partner");
+    onChange("assignedId", p.id);
   };
 
   const selectedId = data.assignedId;
+  const selected = salesList.find((p) => p.id === selectedId);
 
   // ── UI ────────────────────────────────────────────────────────────────────────
   return (
@@ -160,60 +107,6 @@ export default function AssignmentPanel({ data, onChange }) {
       </div>
 
       <div className="px-5 py-5 flex flex-col gap-4">
-        {/* ── Tab switcher ── */}
-        <div className="flex gap-1 p-1 bg-gray-100 rounded-xl">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("sales");
-              setSearch("");
-            }}
-            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "sales"
-                ? "bg-white text-[#5E23DC] shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            Sales Partners
-            {salesList.length > 0 && (
-              <span
-                className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] ${
-                  activeTab === "sales"
-                    ? "bg-[#5E23DC]/10 text-[#5E23DC]"
-                    : "bg-gray-200 text-gray-500"
-                }`}
-              >
-                {salesList.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("territory");
-              setSearch("");
-            }}
-            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "territory"
-                ? "bg-white text-[#5E23DC] shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            Territory Partners
-            {territoryList.length > 0 && (
-              <span
-                className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] ${
-                  activeTab === "territory"
-                    ? "bg-[#5E23DC]/10 text-[#5E23DC]"
-                    : "bg-gray-200 text-gray-500"
-                }`}
-              >
-                {territoryList.length}
-              </span>
-            )}
-          </button>
-        </div>
-
         {/* ── Search bar ── */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
@@ -221,7 +114,7 @@ export default function AssignmentPanel({ data, onChange }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${activeTab === "sales" ? "sales" : "territory"} partners...`}
+            placeholder="Search sales partners..."
             className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 outline-none focus:border-[#5E23DC] focus:ring-2 focus:ring-[#5E23DC]/10 transition-all placeholder:text-gray-300"
           />
         </div>
@@ -229,7 +122,7 @@ export default function AssignmentPanel({ data, onChange }) {
         {/* ── Partner list ── */}
         <div className="border border-gray-100 rounded-xl overflow-hidden">
           {/* Loading */}
-          {isLoading && (
+          {loadingSales && (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-400">
               <Loader2 className="w-4 h-4 animate-spin text-[#5E23DC]" />
               Loading...
@@ -237,12 +130,12 @@ export default function AssignmentPanel({ data, onChange }) {
           )}
 
           {/* Error */}
-          {!isLoading && fetchError && (
+          {!loadingSales && errorSales && (
             <div className="flex flex-col items-center gap-2 py-6 px-4">
-              <p className="text-xs text-red-500 text-center">{fetchError}</p>
+              <p className="text-xs text-red-500 text-center">{errorSales}</p>
               <button
                 type="button"
-                onClick={retryFetch}
+                onClick={fetchSales}
                 className="flex items-center gap-1.5 text-xs text-[#5E23DC] hover:underline cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" /> Retry
@@ -251,14 +144,14 @@ export default function AssignmentPanel({ data, onChange }) {
           )}
 
           {/* Empty state */}
-          {!isLoading && !fetchError && filtered.length === 0 && (
+          {!loadingSales && !errorSales && filtered.length === 0 && (
             <div className="py-8 text-center text-sm text-gray-400">
               {search ? `No results for "${search}"` : "No partners found"}
             </div>
           )}
 
           {/* Partner rows */}
-          {!isLoading && !fetchError && filtered.length > 0 && (
+          {!loadingSales && !errorSales && filtered.length > 0 && (
             <div className="max-h-52 overflow-y-auto divide-y divide-gray-50">
               {filtered.map((p) => {
                 const isSelected = selectedId === p.id;
@@ -309,21 +202,20 @@ export default function AssignmentPanel({ data, onChange }) {
         </div>
 
         {/* Selected summary */}
-        {data.assignedTo && data.assignedId && (
+        {data.assignedId && (
           <div className="flex items-center gap-2 px-3 py-2 bg-[#5E23DC]/5 border border-[#5E23DC]/15 rounded-xl">
             <Check className="w-3.5 h-3.5 text-[#5E23DC] flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-[#5E23DC] truncate">
-                {data.assignedTo}
+                {selected?.name || `Partner #${data.assignedId}`}
               </p>
               <p className="text-[10px] text-[#5E23DC]/60 leading-tight">
-                {data.assignedRole} · ID: {data.assignedId}
+                {data.assignedRole}
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
-                onChange("assignedTo", "");
                 onChange("assignedRole", "");
                 onChange("assignedId", null);
               }}

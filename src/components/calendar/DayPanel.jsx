@@ -47,9 +47,16 @@ function SubIcon({ type }) {
 }
 
 // ── Event Row (UI UNCHANGED) ──────────────────────────────────────────────────
-function EventRow({ time, period, title, sub, subIcon, accent }) {
+function EventRow({ time, period, title, sub, subIcon, accent, eventId, onOpen }) {
+  const open = eventId && onOpen ? () => onOpen(eventId) : undefined;
   return (
-    <div className="flex gap-2.5 items-start py-2.5 border-b border-gray-50 last:border-0">
+    <div
+      onClick={open}
+      onKeyDown={open && ((e) => e.key === "Enter" && open())}
+      role={open ? "button" : undefined}
+      tabIndex={open ? 0 : undefined}
+      className={`flex gap-2.5 items-start py-2.5 border-b border-gray-50 last:border-0 ${open ? "cursor-pointer hover:bg-gray-50" : ""}`}
+    >
       <div
         className="w-[3px] flex-shrink-0 self-stretch min-h-[40px]"
         style={{ background: accent }}
@@ -121,6 +128,12 @@ function DateGroupLabel({ dateStr }) {
 
 // ── Transform a raw meeting → EventRow props ──────────────────────────────────
 function meetingToRow(m) {
+  if (m.type === "event") {
+    return {
+      type: "event", time: m.visittime, period: "", title: m.customer,
+      sub: m.remark, subIcon: "location", accent: "#DC2626", eventId: m.eventId,
+    };
+  }
   const d = toIST(m.visitdate);
   const isSiteVisit = m.type === "site_visit";
   return {
@@ -161,6 +174,7 @@ export default function DayPanel({
   onQuickAdd,
   onDeleteNote,
   activeFilter = "All",
+  onOpenEvent,
 }) {
   const [panelFilter, setPanelFilter] = useState("Day");
   const [rangeFrom,   setRangeFrom]   = useState(() => toISTStr(new Date()) || format(new Date(), "yyyy-MM-dd"));
@@ -171,6 +185,7 @@ export default function DayPanel({
     if (activeFilter === "All")         return true;
     if (activeFilter === "Meetings")    return type === "meeting";
     if (activeFilter === "Site Visits") return type === "site_visit";
+    if (activeFilter === "Events")      return type === "event";
     if (activeFilter === "Notes")       return type === "note";
     return true;
   };
@@ -186,7 +201,7 @@ export default function DayPanel({
         // isSameMonth using IST-zoned dates
         if (!isSameMonth(d, toIST(currentDate))) return;
 
-        const mType = m.type === "site_visit" ? "site_visit" : "meeting";
+        const mType = ["site_visit", "event"].includes(m.type) ? m.type : "meeting";
         if (!typeMatch(mType)) return;
 
         const ds = formatIST(d, "yyyy-MM-dd");
@@ -225,7 +240,7 @@ export default function DayPanel({
       try {
         const d = toIST(m.visitdate);
         if (!d || !isWithinInterval(d, interval)) return;
-        const mType = m.type === "site_visit" ? "site_visit" : "meeting";
+        const mType = ["site_visit", "event"].includes(m.type) ? m.type : "meeting";
         if (!typeMatch(mType)) return;
         const ds = formatIST(d, "yyyy-MM-dd");
         if (!groups[ds]) groups[ds] = [];
@@ -268,7 +283,7 @@ export default function DayPanel({
         {groups[ds].map((e, i) =>
           e.type === "note"
             ? <NoteRow key={i} note={e._raw} onDelete={onDeleteNote} />
-            : <EventRow key={i} {...meetingToRow(e._meeting)} />
+            : <EventRow key={i} {...meetingToRow(e._meeting)} onOpen={onOpenEvent} />
         )}
       </div>
     ));
@@ -277,6 +292,7 @@ export default function DayPanel({
   // ── "Day" view filtering by activeFilter ─────────────────────────────────────
   const dayMeetings   = (activeFilter === "All" || activeFilter === "Meetings")    ? data.meetings    : [];
   const daySiteVisits = (activeFilter === "All" || activeFilter === "Site Visits") ? data.siteVisits  : [];
+  const dayEvents     = (activeFilter === "All" || activeFilter === "Events")      ? data.events || [] : [];
   const dayNotes      = (activeFilter === "All" || activeFilter === "Notes")       ? dailyNotes       : [];
 
   // ── UI (unchanged from original) ──────────────────────────────────────────────
@@ -336,6 +352,11 @@ export default function DayPanel({
             </Section>
             <Section title="Site Visits" empty="No site visits">
               {daySiteVisits.length > 0 && daySiteVisits.map((v, i) => <EventRow key={i} {...v} />)}
+            </Section>
+            <Section title="Events" empty="No events for this day">
+              {dayEvents.length > 0 && dayEvents.map((v) => (
+                <EventRow key={v.eventId} {...v} onOpen={onOpenEvent} />
+              ))}
             </Section>
             <Section title="Notes" empty="No notes for this day">
               {dayNotes.length > 0 && dayNotes.map((n, i) => (

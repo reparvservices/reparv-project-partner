@@ -2,7 +2,7 @@ import { Loader2, Check, Save } from "lucide-react";
 
 export default function AddEventFooter({ onCancel, onSave, saving = false, isEditMode = false }) {
   return (
-    <div className="w-full fixed md:sticky bottom-0 z-50 bg-white border-t px-4 md:px-8 py-5 flex items-center justify-between gap-3">
+    <div className="w-full fixed md:sticky bottom-[73px] left-0 md:bottom-0 z-30 bg-white border-t px-4 md:px-8 py-5 flex items-center justify-between gap-3">
       <button
         type="button"
         onClick={onCancel}

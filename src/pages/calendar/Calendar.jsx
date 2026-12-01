@@ -21,6 +21,8 @@ import MobileFilterChips from "../../components/calendar/MobileFilterChips";
 import MobileEventCards from "../../components/calendar/MobileEventCards";
 import NoteModal from "../../components/calendar/NoteModal";
 import { confirmDialog } from "../../components/ui/Dialogs.jsx";
+import { eventToCalendarItem } from "../../components/calendar/eventUtils";
+import { useNavigate } from "react-router-dom";
 
 const IST = "Asia/Kolkata";
 
@@ -73,8 +75,10 @@ const dateStrRange = (fromStr, toStr) => {
 };
 
 export default function Calendar() {
-  const { URI, role, showNotePopup, setShowNotePopup } = useAuth();
+  const { URI, user, role, showNotePopup, setShowNotePopup } = useAuth();
+  const navigate = useNavigate();
   const isProjectPartner = role === "Project Partner";
+  const userId = user?.id;
   const getBasePath = () => {
     if (role === "Project Partner") return "/project-partner";
     if (role === "Territory Partner") return "/territory-partner";
@@ -94,6 +98,7 @@ export default function Calendar() {
   const [customTo, setCustomTo] = useState(toISTDateStr(new Date()));
 
   const [meetings, setMeetings] = useState([]);
+  const [events, setEvents] = useState([]);
   const [allNotes, setAllNotes] = useState([]);
   const [dailyNotes, setDailyNotes] = useState([]);
 
@@ -113,6 +118,21 @@ export default function Calendar() {
       console.error("fetchMeetings:", err);
     }
   }, [URI]);
+
+  // Events are stored against a project partner id, so only that role loads them
+  const fetchEvents = useCallback(async () => {
+    if (!isProjectPartner || !userId) return;
+    try {
+      const res = await fetch(
+        `${URI}/project-partner/event/all?projectPartnerId=${userId}`,
+        { credentials: "include" },
+      );
+      const data = await res.json();
+      setEvents(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("fetchEvents:", err);
+    }
+  }, [URI, userId, isProjectPartner]);
 
   const fetchAllNotes = useCallback(async () => {
     try {
@@ -145,9 +165,10 @@ export default function Calendar() {
 
   useEffect(() => {
     fetchMeetings();
+    fetchEvents();
     fetchAllNotes();
     fetchDailyNotes(new Date());
-  }, [fetchMeetings, fetchAllNotes, fetchDailyNotes]);
+  }, [fetchMeetings, fetchEvents, fetchAllNotes, fetchDailyNotes]);
 
   useEffect(() => {
     fetchDailyNotes(selectedDate);
@@ -203,15 +224,16 @@ export default function Calendar() {
   // ── Filtered sets ─────────────────────────────────────────────────────────
   const filteredMeetings = useMemo(
     () =>
-      meetings?.filter((m) => {
+      [...meetings, ...events.map(eventToCalendarItem)].filter((m) => {
         const text = `${m.customer || ""} ${m.remark || ""}`.toLowerCase();
         if (!text.includes(search.toLowerCase())) return false;
-        if (calFilter === "Meetings") return m.type !== "site_visit";
+        if (calFilter === "Events") return m.type === "event";
+        if (calFilter === "Meetings") return m.type !== "site_visit" && m.type !== "event";
         if (calFilter === "Site Visits") return m.type === "site_visit";
         if (calFilter === "Notes") return false;
         return true;
       }),
-    [meetings, search, calFilter],
+    [meetings, events, search, calFilter],
   );
 
   // allNotes-backed — used for mobile range filtering & dot indicators
@@ -220,7 +242,7 @@ export default function Calendar() {
       allNotes?.filter((n) => {
         const text = (n.note || "").toLowerCase();
         if (!text.includes(search.toLowerCase())) return false;
-        if (calFilter === "Meetings" || calFilter === "Site Visits") return false;
+        if (["Meetings", "Site Visits", "Events"].includes(calFilter)) return false;
         return true;
       }),
     [allNotes, search, calFilter],
@@ -232,7 +254,7 @@ export default function Calendar() {
       dailyNotes?.filter((n) => {
         const text = (n.note || "").toLowerCase();
         if (!text.includes(search.toLowerCase())) return false;
-        if (calFilter === "Meetings" || calFilter === "Site Visits") return false;
+        if (["Meetings", "Site Visits", "Events"].includes(calFilter)) return false;
         return true;
       }),
     [dailyNotes, search, calFilter],
@@ -265,7 +287,9 @@ export default function Calendar() {
   const todayStr = toISTDateStr(new Date());
 
   const dailyMeetings = meetingMap.get(selectedDateStr) || [];
-  const todayMeetings = meetingMap.get(todayStr) || [];
+  const todayMeetings = (meetingMap.get(todayStr) || []).filter(
+    (m) => m.type !== "event",
+  );
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const liveStats = useMemo(() => {
@@ -332,8 +356,12 @@ export default function Calendar() {
           time: m.visittime || (d ? formatIST(d, "hh:mm a") : ""),
           title: m.customer || "Visit",
           sub: m.remark || "",
-          accent: m.status === "completed" ? "bg-emerald-500" : "bg-violet-600",
-          type: m.type === "site_visit" ? "site_visit" : "meeting",
+          accent:
+            m.type === "event"
+              ? "bg-red-500"
+              : m.status === "completed" ? "bg-emerald-500" : "bg-violet-600",
+          type: ["site_visit", "event"].includes(m.type) ? m.type : "meeting",
+          eventId: m.eventId,
         });
       });
     });
@@ -355,7 +383,7 @@ export default function Calendar() {
   const dayPanelData = useMemo(
     () => ({
       meetings: dailyMeetings
-        .filter((m) => m.type !== "site_visit")
+        .filter((m) => m.type !== "site_visit" && m.type !== "event")
         .map((m) => {
           const d = toIST(m.visitdate);
           return {
@@ -380,6 +408,17 @@ export default function Calendar() {
             accent: "#059669",
           };
         }),
+      events: dailyMeetings
+        .filter((m) => m.type === "event")
+        .map((m) => ({
+          time: m.visittime,
+          period: "",
+          title: m.customer,
+          sub: m.remark,
+          subIcon: "location",
+          accent: "#DC2626",
+          eventId: m.eventId,
+        })),
       tasks: [],
     }),
     [dailyMeetings],
@@ -395,6 +434,7 @@ export default function Calendar() {
   };
 
   const openModal = () => setShowNotePopup(true);
+  const openEvent = (id) => navigate(`/app/calendar/event/edit/${id}`);
 
   return (
     <div className="min-h-screen font-sans">
@@ -407,6 +447,7 @@ export default function Calendar() {
         onSearch={setSearch}
         activeFilter={calFilter}
         onFilterChange={setCalFilter}
+        canAddEvent={isProjectPartner}
       />
 
       {/* ── Mobile ── */}
@@ -438,6 +479,7 @@ export default function Calendar() {
           activeFilter={calFilter}
           onQuickAdd={openModal}
           onDeleteNote={deleteNote}
+          onOpenEvent={openEvent}
         />
       </div>
 
@@ -468,10 +510,11 @@ export default function Calendar() {
             onQuickAdd={openModal}
             onDeleteNote={deleteNote}
             activeFilter={calFilter}
+            onOpenEvent={openEvent}
           />
         </div>
 
-        <CalendarFAB onClick={openModal} />
+        {isProjectPartner && <CalendarFAB />}
       </div>
 
       <NoteModal

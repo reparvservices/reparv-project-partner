@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
+import { EVENT_TYPES } from "../eventUtils";
 
-const EVENT_TYPES = ["Site Visit", "Meeting", "Follow-up", "Inspection", "Task", "Other"];
 const PRIORITIES  = [
   { label: "Low",    color: "text-blue-600  bg-blue-50  border-blue-300"  },
   { label: "Medium", color: "text-amber-600 bg-amber-50 border-amber-300" },
