@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { FaChevronDown } from "react-icons/fa";
 import LocationPicker from "./LocationPicker";
 
@@ -38,6 +39,8 @@ export default function LocationForm({
   required = true,
 }) {
   const star = required ? <Req /> : null;
+  // Pin code last filled in from the map: safe to replace when the pin moves
+  const mapPin = useRef("");
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6 space-y-6">
@@ -124,7 +127,7 @@ export default function LocationForm({
 
       {/* Map */}
       <div>
-        <SectionTitle hint="Click the map to drop or move the pin. Pin code is filled in for you.">
+        <SectionTitle hint="Search any address, or move the map anywhere and click to drop the pin. Drag the pin to fine-tune it.">
           Pin on map {star}
         </SectionTitle>
         <LocationPicker
@@ -137,7 +140,11 @@ export default function LocationForm({
             // Save the pin to the form; fill the pin code from the map only if it is still empty
             onChange("latitude", latitude);
             onChange("longitude", longitude);
-            if (pincode && !form.pincode) onChange("pincode", String(pincode));
+            const pin = pincode ? String(pincode) : "";
+            if (pin && (!form.pincode || form.pincode === mapPin.current)) {
+              onChange("pincode", pin);
+              mapPin.current = pin;
+            }
           }}
         />
       </div>
