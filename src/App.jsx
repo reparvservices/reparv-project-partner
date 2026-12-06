@@ -54,9 +54,6 @@ const PropertyDetailPage = lazy(() => import("./pages/properties/PropertyDetailP
 const VenueDetailPage = lazy(() => import("./pages/properties/VenueDetailPage"));
 const VenueEditPage = lazy(() => import("./pages/properties/VenueEditPage"));
 const PropertyFormPage = lazy(() => import("./pages/properties/PropertyFormPage"));
-const AddPropertyMobile = lazy(
-  () => import("./pages/properties/AddPropertyMobile"),
-);
 const UpdateProperty = lazy(() => import("./pages/properties/UpdateProperty"));
 const Map = lazy(() => import("./pages/properties/Map"));
 
@@ -228,7 +225,7 @@ const App = () => (
             <Route path="properties/venue/:id" element={<VenueDetailPage />} />
             <Route path="property/venue/:id/edit" element={<VenueEditPage />} />
             <Route path="property/add" element={<PropertyFormPage />} />
-            <Route path="property/add/mobile" element={<AddPropertyMobile />} />
+            <Route path="property/add/mobile" element={<Navigate to="/app/property/add" replace />} />
             <Route path="property/update/:id" element={<PropertyFormPage />} />
             <Route
               path="property/additional-info/:propertyid"
