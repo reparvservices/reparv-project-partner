@@ -42,6 +42,8 @@ export default function PropertyEditView({
   missing,
   canSave,
   onSave,
+  onSaveDraft,
+  isDraft = false,
   onCancel,
   approve,
   existingImages,
@@ -230,6 +232,16 @@ export default function PropertyEditView({
                   Still needed: {missing.join(", ")}
                 </p>
               )}
+              {isDraft && onSaveDraft && (
+                <button
+                  type="button"
+                  onClick={onSaveDraft}
+                  disabled={!form.propertyName}
+                  className="px-5 py-2.5 text-sm font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-xl hover:bg-violet-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Save draft
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={!canSave}
@@ -239,7 +251,7 @@ export default function PropertyEditView({
                     : "bg-gray-100 text-gray-400 cursor-not-allowed"
                 }`}
               >
-                Save Changes
+                {isDraft ? "Publish property" : "Save Changes"}
               </button>
             </div>
           </div>

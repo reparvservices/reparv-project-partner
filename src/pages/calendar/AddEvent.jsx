@@ -118,7 +118,7 @@ export default function AddEvent() {
     userId: user?.id,
     scheduleId: form.scheduleId || null,
     scheduleType: form.scheduleType || null,
-    note: form.note || null,
+    note: form.note || "",
     title: form.title,
     eventType: form.eventType,
     priority: form.priority,

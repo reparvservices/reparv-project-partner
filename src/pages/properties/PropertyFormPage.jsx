@@ -350,9 +350,18 @@ export default function PropertyFormPage() {
   };
 
   /* ── Save ── */
-  const handleSubmit = async (e) => {
+  // draft: save what is filled in so far. Only the name is needed. A normal save of a draft publishes it.
+  const handleSubmit = async (e, { draft = false } = {}) => {
     e?.preventDefault();
-    if (!canSave) return;
+    const wasDraft = isEdit && loaded.current?.approve === "Draft";
+    if (draft) {
+      if (!filled(form.propertyName)) {
+        alert("Enter a property name to save a draft.");
+        return;
+      }
+    } else if (!canSave) {
+      return;
+    }
     setLoading(true);
     try {
       if (!isEdit) {
@@ -394,6 +403,7 @@ export default function PropertyFormPage() {
       delete payload.landArea;
       delete payload.landUnit;
       payload.propertyType = showBhkFor(form.propertyCategory) ? [form.propertyType] : [];
+      if (draft) payload.saveAsDraft = true;
 
       const shownSections = new Set(imageSectionsFor(form.propertyCategory).map((s) => s.key));
       const replacePhotos = []; // edit: sections whose full list is sent (new photos added, saved ones removed)
@@ -440,7 +450,9 @@ export default function PropertyFormPage() {
         return;
       }
       if (!res.ok) throw new Error(data.message || `Could not save (status ${res.status})`);
-      alert(isEdit ? "Property updated successfully!" : "Property added successfully!");
+      if (draft) alert("Draft saved. You can finish it later from the Draft tab.");
+      else if (wasDraft) alert("Property submitted for approval!");
+      else alert(isEdit ? "Property updated successfully!" : "Property added successfully!");
       navigate(isEdit ? `/app/properties/${editId}` : "/app/properties");
     } catch (err) {
       console.error(err);
@@ -527,6 +539,8 @@ export default function PropertyFormPage() {
         missing={missing}
         canSave={canSave}
         onSave={handleSubmit}
+        onSaveDraft={(e) => handleSubmit(e, { draft: true })}
+        isDraft={loaded.current?.approve === "Draft"}
         onCancel={cancel}
         approve={loaded.current?.approve}
         existingImages={savedPhotosBySection(loaded.current)}
@@ -672,6 +686,16 @@ export default function PropertyFormPage() {
               </button>
 
               <div className="flex items-center gap-2 sm:gap-3">
+                {!isEdit && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleSubmit(e, { draft: true })}
+                    disabled={!filled(form.propertyName)}
+                    className="px-4 sm:px-5 py-2.5 text-sm font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-xl hover:bg-violet-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Save draft
+                  </button>
+                )}
                 {step > 1 && (
                   <button
                     type="button"
